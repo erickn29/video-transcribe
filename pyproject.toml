@@ -1,0 +1,42 @@
+[project]
+name = "video-transcriber"
+version = "0.1.0"
+description = "CLI for transcribing and summarizing lecture videos via local LLMs"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "click>=8.1.7,<9",
+    "openai>=1.40,<3",  # for API key validation and remote fallback
+    "aiofiles>=23.2.1,<25",
+    "torch>=2.16,<3",        # local Whisper inference (CUDA build on Windows)
+    "transformers>=4.48,<6",  # local Whisper inference
+    "numpy>=1.24,<2",         # array operations for PCM audio
+    "python-dotenv>=1.0,<1.3",  # environment variable loading
+    "pydantic-settings>=2.6,<2.7",  # pydantic-settings for env loading
+]
+
+[project.scripts]
+video-transcribe = "cli.main:transcribe_cli"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = []
+packages = ["cli", "usecases", "repository", "config"]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu132", marker = "sys_platform == 'win32'" }
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0,<9",
+    "pytest-asyncio>=0.24,<1",
+    "ruff>=0.5.0,<1",
+]
