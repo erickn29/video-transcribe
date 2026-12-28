@@ -15,6 +15,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -148,6 +149,32 @@ def _decode_audio(path: Path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
     return audio
 
 
+_HALLUCINATION_PATTERNS = (
+    re.compile(
+        r"(?:Субтитры\s+(?:создавал|создал|подогнал)|Добавил\s+субтитры)\s+"
+        r"(?:DimaTorzok|«Симон»|\"Симон\")\s*",
+        re.IGNORECASE,
+    ),
+    re.compile(r"Продолжение\s+следует[.…]*\s*", re.IGNORECASE),
+)
+
+
+def _clean_transcript_text(text: str) -> str:
+    """Strip known Whisper hallucination boilerplate produced on silence/music."""
+    cleaned = text.strip()
+    if not cleaned:
+        return ""
+    for pattern in _HALLUCINATION_PATTERNS:
+        cleaned = pattern.sub(" ", cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).strip()
+    if not cleaned:
+        return ""
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?…])\s+", cleaned) if s.strip()]
+    if len(sentences) >= 3 and len(set(sentences)) == 1:
+        return ""
+    return cleaned
+
+
 # ------------------------------------------------------------------ checkpoints
 def _checkpoint_path(path: Path) -> Path:
     stat = path.stat()
@@ -266,7 +293,7 @@ class TranscribeUseCase:
             condition_on_previous_text=True,
         )
         parts = [segment.text.strip() for segment in segments]
-        return " ".join(part for part in parts if part).strip()
+        return _clean_transcript_text(" ".join(part for part in parts if part))
 
     def _transcribe_sync(self, path: Path) -> str:
         assert self._asr_pipeline is not None
