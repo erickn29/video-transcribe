@@ -289,8 +289,8 @@ class TranscribeUseCase:
             language=self._language,
             task="transcribe",
             beam_size=5,
-            vad_filter=False,
-            condition_on_previous_text=True,
+            vad_filter=True,
+            condition_on_previous_text=False,
         )
         parts = [segment.text.strip() for segment in segments]
         return _clean_transcript_text(" ".join(part for part in parts if part))
